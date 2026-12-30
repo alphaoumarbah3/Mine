@@ -1,15 +1,86 @@
-‎
-‎<!DOCTYPE html>
-‎<html>
-‎<head>
-‎<meta charset="UTF-8">
-‎<title>Admin mine sécurité</title>
-‎</head>
-‎<body>
-‎<h1>Ajouter un travailleur</h1>
-‎<input id="nom" placeholder="Nom du travailleur">
-‎<input id="tel" placeholder="+224 numéro de téléphone">
-‎<button>Enregistrer</button>
-‎</body>
-‎</html>
-‎
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin mine sécurité</title>
+<style>
+body{font-family:sans-serif;padding:16px}
+input,button{display:block;width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin:8px 0}
+</style>
+</head>
+<body>
+<div id="connexion">
+<h1>Connexion administrateur</h1>
+<input id="monTel" type="tel" placeholder="+224 votre numéro">
+<button id="envoyer">Recevoir le code</button>
+<input id="code" inputmode="numeric" placeholder="Code reçu">
+<button id="valider">Valider le code</button>
+<div id="captcha"></div>
+</div>
+<div id="admin" hidden>
+<h1>Ajouter un travailleur</h1>
+<input id="nom" placeholder="Nom du travailleur">
+<input id="tel" type="tel" placeholder="+224 numéro de téléphone">
+<button id="enregistrer">Enregistrer</button>
+</div>
+<p id="message"></p>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB5Bav2DaeguO__4X-44AULLcjUvcWBNQE",
+  authDomain: "mine-securite-7a1c9.firebaseapp.com",
+  projectId: "mine-securite-7a1c9",
+  storageBucket: "mine-securite-7a1c9.firebasestorage.app",
+  messagingSenderId: "596269375828",
+  appId: "1:596269375828:web:0d3692d668b0da9e8628c1"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+auth.languageCode = "fr";
+const el = (id) => document.getElementById(id);
+const dire = (texte) => { el("message").textContent = texte; };
+const numero = (id) => el(id).value.replace(/\s/g, "");
+const captcha = new RecaptchaVerifier(auth, "captcha", { size: "invisible" });
+let confirmation;
+
+el("envoyer").onclick = async () => {
+  try {
+    dire("Envoi...");
+    confirmation = await signInWithPhoneNumber(auth, numero("monTel"), captcha);
+    dire("Code envoyé.");
+  } catch (e) { dire("Erreur : " + e.code); }
+};
+
+el("valider").onclick = async () => {
+  try {
+    await confirmation.confirm(el("code").value.trim());
+    dire("Connecté.");
+  } catch (e) { dire("Code incorrect ou pas encore demandé."); }
+};
+
+onAuthStateChanged(auth, (user) => {
+  el("connexion").hidden = !!user;
+  el("admin").hidden = !user;
+});
+
+el("enregistrer").onclick = async () => {
+  const nom = el("nom").value.trim();
+  const tel = numero("tel");
+  if (!nom || !tel.startsWith("+")) { dire("Écrivez le nom et le numéro avec +224."); return; }
+  try {
+    dire("Enregistrement...");
+    await setDoc(doc(db, "travailleurs", tel), { nom: nom, tel: tel });
+    dire("Travailleur enregistré : " + nom);
+    el("nom").value = "";
+    el("tel").value = "";
+  } catch (e) { dire("Erreur : " + e.code); }
+};
+</script>
+</body>
+</html>
